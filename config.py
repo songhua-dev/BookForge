@@ -14,7 +14,7 @@ CONFIG = {
 
     # --- 3. 圖像處理管道開關與參數 ---
     "IMAGE_PROCESSING_ENABLE": True,   # [開關] 是否啟用圖像處理管道（False 則原檔直出）
-    "IMAGE_OUTPUT_FORMAT": "JPEG",     # [參數] "JPEG" / "PNG" / "WEBP" / "KEEP"（保持原格式）
+    "IMAGE_OUTPUT_FORMAT": "KEEP",     # [參數] "JPEG" / "PNG" / "WEBP" / "KEEP"（保持原格式）
     "IMAGE_JPEG_QUALITY": 85,          # [參數] JPEG 壓縮品質 (1-100)，100 為無損輸出
     "IMAGE_RESIZE_ENABLE": True,       # [開關] 是否啟用解析度自動縮放
     "IMAGE_MAX_SIDE": 1200,            # [參數] 長邊最大像素值 (px)
@@ -24,11 +24,12 @@ CONFIG = {
     "IMAGE_AUTO_ROTATE": True,         # [開關] 是否依 EXIF 自動轉正圖片方向
 
     # --- 4. 文字清洗與標點符號全型轉換開關 ---
-    "TEXT_PUNCTUATION_CONVERT": True,  # [開關] 是否啟用標點符號半型轉全型
+    "TEXT_PUNCTUATION_CONVERT": True,  # [開關] 是否啟用標點符號半型轉全型（! ; : ( ) 的全型化寫在 text_cleaner.py，無獨立開關；不想轉某個符號就註解掉該行）
     "TEXT_CONVERT_COMMA": True,        # [開關] , -> ，
-    "TEXT_CONVERT_PERIOD": True,       # [開關] . -> 。
+    "TEXT_CONVERT_PERIOD": False,      # [開關] . -> 。（False＝不轉換句號，保留半形句點，例如段首編號「1.」「二.」）
     "TEXT_CONVERT_QUOTES": True,       # [開關] "..." -> 「...」（注意：簡體中文習慣用 “…”，目前尚未依語言分流）
     "TEXT_SMART_NUMERIC_EXEMPT": True, # [開關] 1,000 / 3.14 等數字格式防呆豁免
+    "PARAGRAPH_ALIGN_ENABLE": True,    # [開關] 是否讀取 Word 段落對齊（靠左 / 置中 / 靠右）並輸出為 text-align；左右對齊(both)不處理，交給範本 CSS
 
     # --- 5. 章節切分與目錄標題設定 ---
     # [separate.py 專用開關] 是否依 H1 將文件/HTML 拆成獨立章節。

@@ -195,3 +195,55 @@ p.author-bio-p {
     text-indent: 2em;
     margin-bottom: 1em;
 }
+
+/* ==========================================
+   表格（docx_parser.py 的 _render_table 輸出）
+   ========================================== */
+
+/* 欄寬用 table-layout: auto（隨內容調整），Word 的欄寬比例（<colgroup> 裡每個 <col>
+   的 inline style 百分比）當作「偏好值」，閱讀器會盡量照做，但每欄至少會留出放得下
+   最長不可斷詞（例如 1912 這種 4 位數字）的寬度。
+   曾試過 table-layout: fixed（嚴格照百分比分配），但 Word 原稿有些欄只有約 1 公分寬，
+   在手機上放不下 4 位數字，年份會被從中間斷成「191／2」，所以改用 auto。
+   不使用 :has() 之類 EPUBCheck 不認得的選擇器。 */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+    margin: 1em 0;
+    font-size: 0.9em;
+}
+
+/* 內文的 p { text-indent: 2em } 只套用在 <p>，儲存格內是純文字加 <br/>，
+   不會被縮排；這裡再明確設 0，之後若有人改成讓 td 繼承縮排也不會影響表格。
+   padding 刻意設很小：Word 原稿有幾欄只有約 1 公分寬，手機上留白太多會放不下一個字。 */
+th, td {
+    border: 1px solid #888888;
+    padding: 0.2em 0.15em;
+    text-indent: 0;
+    vertical-align: top;
+    line-height: 1.4;
+}
+
+/* 只有在 Word 裡標了「重複標題列」的表格才會有 <thead>/<th> */
+th {
+    background-color: #eeeeee;
+    font-weight: bold;
+    text-align: center;
+}
+
+/* 造字圖高度跟著周圍文字走（em），而不是照 Word 裡的公分或版面百分比。
+   1.2em 是照 Word 原稿的比例：圖片 0.82 公分、旁邊 19pt（約 0.67 公分）的字。
+   覺得偏大或偏小，只要調這個數字。
+   height 與 max-width 要在這裡覆蓋前面全域 img 規則（max-width: 100%; height: auto）。 */
+img.glyph {
+    height: 1.2em;
+    width: auto;
+    max-width: none;
+    vertical-align: -0.2em;
+}
+
+.img-container img {
+    max-height: 80vh;
+    object-fit: contain;
+}

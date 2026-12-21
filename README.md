@@ -18,8 +18,10 @@
 
 - **Two output modes, auto-detected**: a manuscript with no `Heading 1` styles is packaged as a minimal single-page EPUB (no TOC); a manuscript with multiple `Heading 1` sections is automatically packaged as a full book — auto-generated TOC, multi-chapter spine, and optional cover — with zero manual mode switching.
 - **Faithful image handling for `.docx` sources**: inline images are parsed in their original run order (fixing a common bug where text sharing a paragraph with an image gets silently dropped), and each image's on-page display width is calculated from the manuscript's actual page layout, so a full-page image or a half-page image in Word keeps roughly the same visual proportion in the EPUB — instead of always rendering at native pixel size.
+- **Table support for `.docx`**: Word tables are rendered as HTML tables. Merged cells become `colspan` / `rowspan`, column widths from the table grid become `<colgroup>` percentages, repeated header rows become `<thead>`, and a first row that merely repeats the preceding Heading 1 is dropped (`TABLE_DROP_DUPLICATE_TITLE_ROW`). Small images inside cells (≤ 2 cm wide) are output with `class="glyph"` so their height follows the surrounding text, and they bypass resizing and format conversion so transparent PNGs stay transparent.
+- **Paragraph alignment**: left / center / right alignment set in Word (directly or through the paragraph style) is written to the EPUB as `text-align` (center and right also reset the first-line indent). Justified and distributed alignment are left to the template CSS. On by default; switch off with `PARAGRAPH_ALIGN_ENABLE`.
 - **Configurable chapter title extraction**: chapter titles used in the table of contents can be the full heading text, everything before a chosen split character (useful for headings like "乾卦第一　乾上乾下" → "乾卦"), or the first N characters — controlled entirely from `config.py`, no code changes needed.
-- **Text cleanup pipeline**: optional half-width → full-width punctuation conversion, with a numeric-safe mode so things like `3.14` or `1,000` aren't mangled. An optional OpenCC Traditional/Simplified conversion step can also be switched on (`convert_chinese_enable`, off by default).
+- **Text cleanup pipeline**: optional half-width → full-width punctuation conversion. Commas, periods and straight quotes each have their own switch; `! ; : ( )` are converted together under the master switch `TEXT_PUNCTUATION_CONVERT` (to exempt one symbol, comment out its line in `utils/text_cleaner.py`). A numeric-safe mode protects `3.14`, `1,000` and times/ratios such as `12:30`, and URLs are protected from colon conversion. Manuscripts that keep half-width periods (for example `1.` numbering) can set `TEXT_CONVERT_PERIOD` to `False`. An optional OpenCC Traditional/Simplified conversion step can also be switched on (`convert_chinese_enable`, off by default).
 - **Image processing pipeline**: optional format conversion, JPEG quality control, max-side resizing, sRGB correction, HEIC conversion, and EXIF auto-rotation — applied consistently to embedded images, folder images, and the cover.
 - **Front & back matter generation**: optional auto-generated title page, copyright page (edition number, localized date), and about-the-author page — each independently toggleable, placed correctly in reading order (cover → title page → copyright page → chapters → author bio), and excluded from the table of contents. All page wording (page titles, disclaimer, edition/copyright lines, fallback chapter titles) comes from per-language templates in `LANGUAGE_PROFILES`. All user-supplied text is HTML-escaped before being embedded, so stray `&`/`<`/`>` characters in a title or bio can't produce an invalid EPUB.
 - **Per-language page templates (currently zh-TW and zh-CN)**: the web UI's language dropdown is generated from `LANGUAGE_PROFILES` in `config.py`. The selected language sets the EPUB language metadata, every page's `lang` attribute, all front/back-matter wording, and the copyright-page date format; the choice applies to that one request and never rewrites `config.py`. Adding a language starts with one new entry in `LANGUAGE_PROFILES`. **Not yet language-aware:** typography in `raw.css` and the punctuation rules in `text_cleaner.py` (see Known Limitations and the multi-language plan in `多語系擴充架構規劃.md`).
@@ -30,7 +32,7 @@
 - **Multiple source formats**: `.docx` has full support (see Known Limitations for the other three).
 - **EPUBCheck-clean output**: validated against real-world distributor requirements (Apple Books, B&N, Kobo, OverDrive, etc. via Draft2Digital) — notably avoids the CSS `:has()` selector, which EPUBCheck's CSS validator rejects outright even though it renders fine in modern browsers/readers.
 
-> 主要功能：（1）自動判斷單篇文章或多章節書籍，不用手動切換模式；（2）針對 docx 圖片做了保序解析跟顯示比例還原，讓整頁大圖或局部圖片在電子書裡維持接近原稿的視覺比例；（3）章節標題擷取規則（完整標題／依字元截斷／取前 N 字）完全由 config 控制；（4）文字標點符號全半形轉換、圖片格式/畫質/尺寸處理都是可開關的管道，另有一個預設關閉的 OpenCC 簡繁轉換步驟；（5）選填的書名頁／版權頁／作者介紹頁，各自獨立開關、排序正確、不會出現在目錄裡，頁面上的所有文字（頁面標題、免責聲明、刷次與版權行、備用章節標題）都來自 `LANGUAGE_PROFILES` 的語言範本，使用者輸入的文字都會做 HTML 跳脫處理；（6）網頁介面的語言下拉選單由 `LANGUAGE_PROFILES` 自動產生，目前支援繁體中文（zh-TW）與簡體中文（zh-CN），選擇只影響該次請求，不會改寫 `config.py`；選語言會影響 EPUB 語言標籤、各頁 `lang` 屬性、前後文頁面文字與日期格式，但**還不會**影響排版（`raw.css`）與標點規則（`text_cleaner.py`）；（7）附一個 Flask 網頁介面，包含「電子書製作器」、給人工校對用的「分割／合併」小工具，以及「簡繁互換」小工具（docx 逐 run 轉換，圖片與粗斜體會保留）；（8）輸出的 EPUB 已經過 EPUBCheck 驗證可以正常上架。目前只有 `.docx` 是完整支援，其餘三種格式的限制請見下方「Known Limitations」。
+> 主要功能：（1）自動判斷單篇文章或多章節書籍，不用手動切換模式；（2）針對 docx 圖片做了保序解析跟顯示比例還原，讓整頁大圖或局部圖片在電子書裡維持接近原稿的視覺比例；（3）章節標題擷取規則（完整標題／依字元截斷／取前 N 字）完全由 config 控制；（4）文字標點符號全半形轉換、圖片格式/畫質/尺寸處理都是可開關的管道，另有一個預設關閉的 OpenCC 簡繁轉換步驟；（5）選填的書名頁／版權頁／作者介紹頁，各自獨立開關、排序正確、不會出現在目錄裡，頁面上的所有文字（頁面標題、免責聲明、刷次與版權行、備用章節標題）都來自 `LANGUAGE_PROFILES` 的語言範本，使用者輸入的文字都會做 HTML 跳脫處理；（6）網頁介面的語言下拉選單由 `LANGUAGE_PROFILES` 自動產生，目前支援繁體中文（zh-TW）與簡體中文（zh-CN），選擇只影響該次請求，不會改寫 `config.py`；選語言會影響 EPUB 語言標籤、各頁 `lang` 屬性、前後文頁面文字與日期格式，但**還不會**影響排版（`raw.css`）與標點規則（`text_cleaner.py`）；（7）附一個 Flask 網頁介面，包含「電子書製作器」、給人工校對用的「分割／合併」小工具，以及「簡繁互換」小工具（docx 逐 run 轉換，圖片與粗斜體會保留）；（8）輸出的 EPUB 已經過 EPUBCheck 驗證可以正常上架；（9）`.docx` 的表格會轉成 HTML 表格（合併儲存格轉成 `colspan`／`rowspan`、欄寬轉成 `<colgroup>` 百分比、重複標題列轉成 `<thead>`，首列若只是重複前一個標題 1 會自動略過；儲存格裡 2 公分以下的小圖會加上 `glyph` class，高度跟著文字走，並保留原格式與透明背景）；（10）段落對齊（靠左／置中／靠右）會寫成 `text-align`，左右對齊與分散對齊交給範本 CSS，預設開啟，可用 `PARAGRAPH_ALIGN_ENABLE` 關閉；（11）標點全形轉換擴充到 `! ; : ( )`，跟著總開關一起轉，不想轉某個符號就把 `text_cleaner.py` 裡對應那一行註解掉，時間比例（`12:30`）與網址有保護，需要保留半形句點時（例如「1.」編號）把 `TEXT_CONVERT_PERIOD` 設成 `False`。目前只有 `.docx` 是完整支援，其餘三種格式的限制請見下方「Known Limitations」。
 
 ---
 
@@ -62,7 +64,7 @@ BookForge/
 │   └── rich.css                 # Single-article template: 4+ images
 ├── parsers/
 │   ├── __init__.py           # Dispatches by file extension
-│   ├── docx_parser.py        # Full support
+│   ├── docx_parser.py        # Full support (text, images, tables, paragraph alignment)
 │   ├── odt_parser.py         # Partial support
 │   ├── md_parser.py          # Partial support
 │   └── txt_parser.py         # Partial support
@@ -127,6 +129,23 @@ The input folder should contain exactly one manuscript file (`.docx`/`.odt`/`.md
 
 ---
 
+## Authoring Tips for `.docx` Sources
+
+Lessons from converting a real book (a vertically-typeset manuscript of 100+ pages, output as horizontal EPUB). Most "the EPUB looks wrong" problems turned out to be in the source file, not in the converter:
+
+- **Chapters come only from the `Heading 1` paragraph style.** Bold or enlarged text that merely looks like a heading is not a heading. Check with Word's Navigation pane or LibreOffice's Navigator (F5): if a heading is missing there, it is not `Heading 1`.
+- **Keep headings out of floating frames.** If applying `Heading 1` in LibreOffice turns the line into a frame, release the paragraph from the frame first, then apply the style. Edit and save in one program only; round-tripping through an online editor lost styles in our case.
+- **Avoid floating objects and text boxes.** Floating (anchored) pictures are placed by absolute offsets and can land far from where they belong; text inside text boxes is not read at all. Use inline pictures ("In line with text").
+- **Repair broken image relationships before converting.** A picture whose relationship target is `NULL` shows as a red cross in Word and makes `python-docx` fail when it opens the file.
+- **Type numbers as text.** Word's automatic numbering is not stored in the paragraph text and is not read, so the numbers would disappear. Prefer `1、` over `1.` (or set `TEXT_CONVERT_PERIOD` to `False`), otherwise the period is converted to `1。`.
+- **Do not align with spaces.** Runs of spaces collapse to one in HTML. Use paragraph alignment (left / center / right) instead, and use a Heading 1 plus an image-only paragraph for a full-page picture (inline, width equal to the text width; `raw.css` keeps it within the screen height).
+- **Replace private-use ("custom") characters.** They show up as empty boxes in every reader because no font is embedded. Replace them with a standard character, or an inline transparent PNG sized to match the text (keep `IMAGE_OUTPUT_FORMAT` at `KEEP` so the transparency survives). The parser prints a ⚠️ warning for each one it finds.
+- **Watch look-alike characters** such as the bopomofo `ㄧ` (U+3127) typed in place of the numeral `一`.
+
+> 這一節是用一本真實書籍（100 多頁的直書手稿，輸出成橫排 EPUB）整理出來的經驗：大部分「EPUB 看起來怪怪的」其實問題在原稿，不在轉檔程式。章節只認「標題 1」樣式，看起來像標題的粗體或大字不算，可用 Word 的導覽窗格或 LibreOffice 的導覽器（F5）確認；標題不要放在浮動外框裡，套用標題 1 後變成框的話要先把段落從框裡取消，而且全程只用同一套軟體編輯存檔；避免浮動圖片與文字方塊（文字方塊裡的字完全讀不到），圖片請用「與文字排列」；圖片關聯指向 `NULL` 的壞圖會讓 `python-docx` 開檔失敗，要先修好；Word 自動編號不會被讀到，請直接打字，建議用「1、」而不是「1.」，否則句號會被轉成「1。」（或把 `TEXT_CONVERT_PERIOD` 設成 `False`）；不要用空白對齊，連續空白在 HTML 會合成一個，請改用段落對齊，整頁大圖就用「標題 1 加一個只有圖片的段落」（行內、寬度等於文字區寬度）；造字（私用區字元）在所有閱讀器都會變成方框，請換成標準字，或換成跟文字等大的行內透明 PNG（`IMAGE_OUTPUT_FORMAT` 保持 `KEEP` 才不會失去透明背景），程式遇到會印出 ⚠️ 警告；也留意長得像的字元，例如把注音符號 `ㄧ`（U+3127）誤打成數字「一」。
+
+---
+
 ## Configuration (`config.py`)
 
 All behavior is controlled from a single `CONFIG` dictionary — no need to touch parser/builder code for routine adjustments:
@@ -134,10 +153,12 @@ All behavior is controlled from a single `CONFIG` dictionary — no need to touc
 | Key | Purpose |
 |---|---|
 | `IMAGE_PROCESSING_ENABLE`, `IMAGE_OUTPUT_FORMAT`, `IMAGE_JPEG_QUALITY`, `IMAGE_RESIZE_ENABLE`, `IMAGE_MAX_SIDE`, `IMAGE_CONVERT_SRGB`, `IMAGE_HEIC_CONVERT`, `IMAGE_AUTO_ROTATE` | Image processing pipeline toggles/parameters |
-| `TEXT_PUNCTUATION_CONVERT` and related `TEXT_CONVERT_*` keys | Half-width → full-width punctuation conversion rules (global, not per language) |
+| `TEXT_PUNCTUATION_CONVERT` and related `TEXT_CONVERT_*` keys | Half-width → full-width punctuation conversion rules (global, not per language). `TEXT_CONVERT_COMMA` / `_PERIOD` / `_QUOTES` toggle individual symbols; `! ; : ( )` have no individual key and follow the master switch. `TEXT_SMART_NUMERIC_EXEMPT` protects decimals, thousands separators and times/ratios. `TEXT_CONVERT_PERIOD = False` keeps every half-width period in the manuscript, so check it per book |
 | `convert_chinese_enable`, `convert_chinese_mode` | Optional OpenCC conversion applied to body text by `utils/text_cleaner.py` (`clean_text()`), off by default; applies to every language when on. `convert_chinese_mode` (`t2s` / `s2t` / `t2tw`) is also the default mode of the Chinese variant converter panel |
 | `CHAPTER_TITLE_EXTRACT_MODE` (`FULL` / `BEFORE_SPLIT_CHAR` / `FIRST_N_CHARS`), `CHAPTER_TITLE_SPLIT_CHAR`, `CHAPTER_TITLE_MAX_LENGTH` | How chapter titles are derived from `Heading 1` text for the table of contents |
 | `CHAPTER_SPLIT_BY_H1` | Reserved for a future `separate.py` config-driven mode; not currently read by any code |
+| `PARAGRAPH_ALIGN_ENABLE` | Read Word paragraph alignment (left / center / right) and write it as `text-align` (default `True`) |
+| `TABLE_DROP_DUPLICATE_TITLE_ROW` | Drop a table's first row when it is a single merged cell repeating the preceding Heading 1 (default `True`; read with `config.get`, so it need not appear in `config.py`) |
 | `DEFAULT_INPUT_DIR`, `DEFAULT_OUTPUT_DIR`, `DEFAULT_OUTPUT_FILENAME` | Default paths for the CLI only (the web app's output folder is hardcoded in `output_utils.py`) |
 | `PROOFREAD_DIR`, `cc_output_dir` | Folders used by the proofreading helper and the Chinese variant converter panel |
 | `BOOK_LANGUAGE` | Default book language code; must be a key of `LANGUAGE_PROFILES`. The web UI overrides it per request |
@@ -146,15 +167,19 @@ All behavior is controlled from a single `CONFIG` dictionary — no need to touc
 | `enable_copyright_page`, `copyright_holder`, `copyright_publish_date`, `copyright_edition_number` | Copyright page settings |
 | `enable_author_page`, `author_bio_text` | About-the-author page settings |
 
-> `config.py` 是整個專案唯一的設定入口，日常調整幾乎都不用碰程式邏輯。表格列出目前所有的設定 key 跟用途，其中 `CHAPTER_SPLIT_BY_H1` 目前是保留欄位，還沒有任何程式碼讀取它。`LANGUAGE_PROFILES` 是多語言的核心：下拉選單、後端語系白名單、前後文頁面的所有文字都從這裡來，新增語言先在這裡加一筆。`convert_chinese_enable` 由 `text_cleaner.py` 的 `clean_text()` 讀取，預設關閉，開啟後不分語系都會轉換內文。網頁版的 EPUB 輸出資料夾不在 `config.py`，而是 `output_utils.py` 的 `OUTPUT_DIR`。
+> `config.py` 是整個專案唯一的設定入口，日常調整幾乎都不用碰程式邏輯。表格列出目前所有的設定 key 跟用途，注意 `TEXT_CONVERT_PERIOD` 設成 `False` 會讓整份手稿的半形句點都不轉換，每本書要自己確認；`PARAGRAPH_ALIGN_ENABLE` 預設開啟；`TABLE_DROP_DUPLICATE_TITLE_ROW` 是用 `config.get` 讀的選填 key，不寫在 `config.py` 也預設為開啟。其中 `CHAPTER_SPLIT_BY_H1` 目前是保留欄位，還沒有任何程式碼讀取它。`LANGUAGE_PROFILES` 是多語言的核心：下拉選單、後端語系白名單、前後文頁面的所有文字都從這裡來，新增語言先在這裡加一筆。`convert_chinese_enable` 由 `text_cleaner.py` 的 `clean_text()` 讀取，預設關閉，開啟後不分語系都會轉換內文。網頁版的 EPUB 輸出資料夾不在 `config.py`，而是 `output_utils.py` 的 `OUTPUT_DIR`。
 
 ---
 
 ## Known Limitations
 
 - **`.docx` is the only fully-supported format.** `.odt` only ever produces a single chapter (no chapter splitting, no image-width-ratio calculation). `.md` and `.txt` are also always single-chapter, with no heading hierarchy beyond a single title line.
-- **No table-based layout support.** Content inside Word tables is not read at all — if a manuscript uses a table to lay out an image next to a caption, that entire table is silently skipped.
-- **Text-wrapped ("floating") images are not reliably supported.** Only inline images (anchored directly in the text flow) parse correctly with guaranteed order; floating/anchored images may parse out of their intended visual position.
+- **Tables are converted, but large ones are shown inconsistently by mobile readers.** Observed on a real book (six appendix tables, the largest 220 rows × 6 columns): the iOS reader used for testing (QQ閱讀) shrank a table that did not fit on one screen until the text was unreadable and rendered the chapter holding the 220-row table as blank, while the smaller table chapters displayed normally; one Android reader squeezed the columns of a 62 × 7 table with merged cells down to about one character wide. The EPUB passed XML parsing in every case, and a controlled test replacing the only non-BMP character in that chapter did not change the result, so the cause is unconfirmed. Splitting large tables or falling back to images are possible workarounds that are not implemented. Nested tables are skipped with a warning.
+- **Some Word content is not read.** Only direct child runs of body paragraphs and table cells are read, so text in text boxes, ruby annotations, runs inside hyperlinks / tracked changes / content controls, footnotes, headers and footers, and automatic list-numbering labels never reaches the EPUB (a paragraph inside a paragraph frame is an ordinary paragraph and is read).
+- **Heading 1 keeps text only.** Images inside a Heading 1 paragraph are dropped, and content before the first Heading 1 is not placed in any chapter (a warning is printed).
+- **Body text outside table cells is not HTML-escaped.** A manuscript containing `&`, `<` or `>` in running text would produce invalid XHTML (table cells and the front/back-matter pages are escaped).
+- **Body images are sized by page proportion, not by text size.** Only images inside table cells (≤ 2 cm) use the text-relative `glyph` class; inline images in running text get a percentage width taken from their Word size, so tiny inline glyph pictures scale with the screen width rather than the font size. Body images are written without an `alt` attribute.
+- **Text-wrapped ("floating") images are not reliably supported.** Only inline images (anchored directly in the text flow) parse correctly with guaranteed order; floating/anchored images may parse out of their intended visual position. A picture whose relationship points to a missing file (target `NULL`) makes `python-docx` fail when opening the document.
 - **Single page-layout assumption.** Image display-width calculation assumes the whole document uses one consistent page/margin setup; a manuscript that switches page orientation or margins mid-document will produce inaccurate image sizing for the affected sections.
 - **The split/merge proofreading tool only supports `.docx`.** Files of any other extension in the proofreading folder will abort the merge with an error rather than being processed.
 - **Only zh-TW and zh-CN have language profiles.** The language choice changes metadata, page wording and date format only. Typography (`raw.css`, e.g. the Chinese first-line indent) and punctuation conversion are not language-aware yet, so a non-Chinese manuscript would still get Chinese typography and full-width punctuation. The `docx_parser.py` fallback chapter title has not been checked against the profiles.
@@ -162,17 +187,18 @@ All behavior is controlled from a single `CONFIG` dictionary — no need to touc
 - **The CLI cannot set language or front/back matter.** With the default `config.py`, `enable_title_page` and `enable_copyright_page` are on while `book_author`, `copyright_holder` and `copyright_publish_date` are empty, so a multi-chapter book built from the command line gets title/copyright pages with blank fields unless you fill those keys in `config.py` or switch the pages off. Single-article output ignores these pages anyway.
 - **Cover page may be followed by a near-blank page on some readers at narrow/small screen sizes.** This is a known, accepted limitation, not a bug in the stylesheet: it traces back to the well-documented "100vh lies on mobile" CSS quirk (the viewport-height unit can report more space than is actually visible once a reader's own UI chrome is accounted for), and the usual modern fixes (`svh`/`dvh` units, the `:has()` selector) are not usable here because EPUBCheck's CSS validator — required to pass for Apple Books/B&N/Kobo/OverDrive distribution — rejects them as parse errors. `raw.css` uses a `96vh` safety margin as a partial mitigation; a worse-but-safe value can be tuned further if needed, but a small residual risk on some readers is accepted rather than invested in further.
 
-> 目前只有 `.docx` 是完整支援的格式；`.odt`/`.md`/`.txt` 都只能產出單一章節，功能明顯陽春。完全不支援 Word 表格排版（表格內容會被整段忽略，不是排錯是直接消失），文繞圖也無法保證正確順序。圖片比例計算假設全文只有一種版面設定。分割/合併校對工具目前只吃 `.docx`。目前只有 zh-TW 與 zh-CN 有語言 Profile，選語言只影響語言標籤、前後文頁面文字與日期格式；排版（`raw.css` 的中文首行縮排等）跟標點轉換都還不分語言，所以非中文手稿仍會套用中文排版與全形標點，`docx_parser.py` 的備用章節標題也還沒對照過 Profile。引號轉換固定輸出 `「…」`，簡體慣例是 `“…”`，但它只處理半形直引號，Word／LibreOffice 自動校正過的彎引號不會被動到。CLI 沒有語言與前後置頁面的參數：預設 `config.py` 啟用書名頁與版權頁，但作者、版權所有人、出版日期都是空字串，用 CLI 轉多章節書籍時這些頁面會有空白欄位，需要自己填 `config.py` 或關掉開關。封面在部分閱讀器的小螢幕模式下，後面可能會多出一頁幾乎空白的頁面——這是已知且接受的限制，根源是行動裝置上知名的「100vh 計算偏差」問題，而業界標準解法（`svh`/`dvh` 單位、`:has()` 選擇器）這裡都用不了，因為 EPUBCheck（上架 Apple/B&N/Kobo/OverDrive 必須通過的驗證工具）會直接判定這些較新的 CSS 語法錯誤。目前用 `96vh` 留一點安全邊界做部分緩解，數值還可以再調整，但已經決定不再為了這個小問題繼續投入。
+> 目前只有 `.docx` 是完整支援的格式；`.odt`/`.md`/`.txt` 都只能產出單一章節，功能明顯陽春。Word 表格會轉成 HTML 表格，但大表格在手機閱讀器上的表現不一致：實測一本真實書籍（附錄 6 個表格，最大 220 列 × 6 欄），測試用的 iOS 閱讀器（QQ閱讀）把放不進一頁的表格縮到字無法閱讀，並把含 220 列表格的章節顯示成空白，較小的表格章節卻都正常，某個 Android 閱讀器則把 62 × 7 且含合併儲存格的表格欄寬擠成約一個字寬；EPUB 本身 XML 解析沒有問題，換掉該章唯一的非 BMP 字元的對照測試也沒有改變結果，原因尚未確認；切分大表格或改用圖片是可能的做法，目前都沒有實作；巢狀表格會略過並印出警告。有些 Word 內容讀不到：文字方塊、注音（ruby）、超連結／修訂／內容控制項裡的文字、註腳、頁首頁尾與自動編號的號碼（只讀段落與儲存格的直接 run，段落框架 `framePr` 裡的段落則當一般段落讀取）。標題 1 只保留文字，裡面的圖片會被丟掉，第一個標題 1 之前的內容不會進任何章節（會印警告）。表格以外的內文文字沒有做 HTML 跳脫，手稿內文若含 `&`、`<`、`>` 會產生不合法的 XHTML。內文圖片依 Word 的版面比例決定大小，不是依文字大小，只有表格儲存格裡 2 公分以下的小圖才用跟著文字縮放的 `glyph`，內文圖片也沒有 `alt` 屬性。壞掉的圖片關聯（目標為 `NULL`）會讓 `python-docx` 開檔失敗。文繞圖也無法保證正確順序。圖片比例計算假設全文只有一種版面設定。分割/合併校對工具目前只吃 `.docx`。目前只有 zh-TW 與 zh-CN 有語言 Profile，選語言只影響語言標籤、前後文頁面文字與日期格式；排版（`raw.css` 的中文首行縮排等）跟標點轉換都還不分語言，所以非中文手稿仍會套用中文排版與全形標點，`docx_parser.py` 的備用章節標題也還沒對照過 Profile。引號轉換固定輸出 `「…」`，簡體慣例是 `“…”`，但它只處理半形直引號，Word／LibreOffice 自動校正過的彎引號不會被動到。CLI 沒有語言與前後置頁面的參數：預設 `config.py` 啟用書名頁與版權頁，但作者、版權所有人、出版日期都是空字串，用 CLI 轉多章節書籍時這些頁面會有空白欄位，需要自己填 `config.py` 或關掉開關。封面在部分閱讀器的小螢幕模式下，後面可能會多出一頁幾乎空白的頁面——這是已知且接受的限制，根源是行動裝置上知名的「100vh 計算偏差」問題，而業界標準解法（`svh`/`dvh` 單位、`:has()` 選擇器）這裡都用不了，因為 EPUBCheck（上架 Apple/B&N/Kobo/OverDrive 必須通過的驗證工具）會直接判定這些較新的 CSS 語法錯誤。目前用 `96vh` 留一點安全邊界做部分緩解，數值還可以再調整，但已經決定不再為了這個小問題繼續投入。
 
 ---
 
 ## Roadmap
 
 - Multi-language expansion, one language per stage — stage 1 (Simplified Chinese page templates) is code-complete and awaiting real-book testing; next up is a Latin-script language (English), which needs per-language punctuation rules and CSS typography. See `多語系擴充架構規劃.md` for the plan and progress log.
-- Table-based layout support (read `doc.tables`, not just `doc.paragraphs`)
+- Large-table handling for mobile readers (split into smaller tables, or an image fallback) — an idea only, not implemented; see Known Limitations
+- Alt text for body images (read from Word's alt text when present) — an idea only, not implemented
 - `.odt` chapter-splitting + image-ratio support (likely via a LibreOffice headless docx round-trip rather than hand-rolled ODF writing)
 
-> 未來可能的擴充方向：多語言擴充（一種語言為一個階段，階段一的簡體中文頁面範本程式已完成、等待實際產書測試，下一個預計是拉丁字母語系的英文，需要先處理分語言的標點規則與 CSS 排版，規劃與進度見 `多語系擴充架構規劃.md`）、支援表格排版、補齊 `.odt` 的章節切分跟圖片比例功能（規劃走 LibreOffice headless 轉檔的路線）。
+> 未來可能的擴充方向：多語言擴充（一種語言為一個階段，階段一的簡體中文頁面範本程式已完成、等待實際產書測試，下一個預計是拉丁字母語系的英文，需要先處理分語言的標點規則與 CSS 排版，規劃與進度見 `多語系擴充架構規劃.md`）、手機閱讀器的大表格處理（切成小表格或改用圖片，只是想法、尚未實作）、內文圖片的替代文字（尚未實作）、補齊 `.odt` 的章節切分跟圖片比例功能（規劃走 LibreOffice headless 轉檔的路線）。
 
 ---
 

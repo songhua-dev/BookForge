@@ -379,6 +379,29 @@ def _paragraph_align_attr(p, config) -> str:
     return f' style="text-align:{align};text-indent:0;"'
 
 
+def _run_font_class(run, paragraph, config) -> str:
+    """
+    依 config 的 FONT_CLASS_MAP（{Word 字型名稱: CSS class}）決定這個 run 要加的 class。
+    字型只看中文字型（w:eastAsia），依序查 run 本身、字元樣式、段落樣式（含 basedOn）。
+    對應表是空的，或字型不在表內時回傳空字串。
+    """
+    font_map = config.get("FONT_CLASS_MAP") or {}
+    if not font_map:
+        return ""
+
+    def _east_asia(element):
+        r_pr = element.find(qn("w:rPr"))
+        r_fonts = r_pr.find(qn("w:rFonts")) if r_pr is not None else None
+        return r_fonts.get(qn("w:eastAsia")) if r_fonts is not None else None
+
+    font = _east_asia(run._element)
+    for style in (run.style, paragraph.style):
+        while not font and style is not None:
+            font = _east_asia(style.element)
+            style = style.base_style
+    return font_map.get(font, "")
+
+
 def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_style_bold=True, in_cell=False):
     """
     依照 Word 原始 run 順序，混合輸出文字（含粗體 <strong>）與行內圖片（<img>）。
@@ -388,9 +411,22 @@ def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_
     in_cell=True 是表格儲存格專用模式：
       - 文字會做 HTML 跳脫（& < >），手動換行（Word 的 w:br）轉成 <br/>
       - 圖片一律當行內造字圖輸出（class="glyph"，高度跟著文字走）
-    其餘（in_cell=False）行為與原本完全相同。
+    一般段落（in_cell=False）：config 的 KEEP_SOFT_BREAKS（預設 True）開啟時，
+    手動換行同樣轉成 <br/>；關閉時維持原樣（瀏覽器會當成一般空白）。
     """
     parts = []
+    open_class = ""  # 目前尚未關閉的字型 <span>，讓相鄰同字型的 run 共用一個
+
+    def _set_font_class(css_class):
+        nonlocal open_class
+        if css_class == open_class:
+            return
+        if open_class:
+            parts.append("</span>")
+        if css_class:
+            parts.append(f'<span class="{css_class}">')
+        open_class = css_class
+
     has_text = False
     has_non_bold_text = False
 
@@ -402,6 +438,7 @@ def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_
                 '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed'
             )
             if r_id in rel_image_map:
+                _set_font_class("")
                 if in_cell:
                     parts.append(_render_cell_image(blip, rel_image_map[r_id]))
                 else:
@@ -416,13 +453,17 @@ def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_
         has_text = True
         piece = clean_text(run_text, config)
         if in_cell:
-            piece = _html_escape(piece, quote=False).replace("\n", "<br/>")
+            piece = _html_escape(piece, quote=False)
+        if in_cell or config.get("KEEP_SOFT_BREAKS", True):
+            piece = piece.replace("\n", "<br/>")
+        _set_font_class(_run_font_class(run, p, config))
         if _is_run_bold(run, p, inherit_style_bold):
             parts.append(f"<strong>{piece}</strong>")
         else:
             has_non_bold_text = True
             parts.append(piece)
 
+    _set_font_class("")
     is_all_bold = has_text and not has_non_bold_text
     return "".join(parts), is_all_bold
 

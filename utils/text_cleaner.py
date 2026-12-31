@@ -71,7 +71,8 @@ def clean_text(text: str, config: dict) -> str:
     text = text.replace(';', '；')   # ; -> ；
     text = text.replace(':', '：')   # : -> ：（時間 12:30 已在第一階段保護）
     text = text.replace('(', '（')   # ( -> （
-    text = text.replace(')', '）')   # ) -> ）
+    text = text.replace(')', '）')   # ) -> ）\
+    text = text.replace('?', '？')   # ? -> ？
 
     # -----------------------------------------------------------------
     # 第三階段（還原）：將暫存的數字（及網址）正確放回

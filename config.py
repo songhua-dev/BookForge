@@ -30,6 +30,29 @@ CONFIG = {
     "TEXT_CONVERT_QUOTES": True,       # [開關] "..." -> 「...」（注意：簡體中文習慣用 “…”，目前尚未依語言分流）
     "TEXT_SMART_NUMERIC_EXEMPT": True, # [開關] 1,000 / 3.14 等數字格式防呆豁免
     "PARAGRAPH_ALIGN_ENABLE": True,    # [開關] 是否讀取 Word 段落對齊（靠左 / 置中 / 靠右）並輸出為 text-align；左右對齊(both)不處理，交給範本 CSS
+    "KEEP_SOFT_BREAKS": True,          # [開關] 是否保留 Word 的手動換行（Shift+Enter）；從 PDF／網頁貼來、換行很亂的稿子可改 False
+
+    # [參數] Word 中文字型名稱 -> CSS class（樣式定義在 epub_templates/raw.css）。
+    # 只有列在表中、且沒被 # 註解掉的字型會被標記，其他字型交給閱讀器決定。
+    # 注意：「內文主要字型」不要啟用，否則整本書會蓋掉讀者自己選的字型。
+    "FONT_CLASS_MAP": {
+        # 楷體（經文、引文常用）
+        "標楷體": "font-kai",
+        "DFKai-SB": "font-kai",
+        "楷体": "font-kai",
+        "KaiTi": "font-kai",
+        # 仿宋（需要時移除 #）
+        # "仿宋": "font-fangsong",
+        # "FangSong": "font-fangsong",
+        # 明體／宋體
+        # "新細明體": "font-ming",
+        # "細明體": "font-ming",
+        # "宋体": "font-ming",
+        # 黑體
+        # "微軟正黑體": "font-hei",
+        # "微软雅黑": "font-hei",
+        # "黑体": "font-hei",
+    },
 
     # --- 5. 章節切分與目錄標題設定 ---
     # [separate.py 專用開關] 是否依 H1 將文件/HTML 拆成獨立章節。

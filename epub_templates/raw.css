@@ -247,3 +247,25 @@ img.glyph {
     max-height: 80vh;
     object-fit: contain;
 }
+
+/* ==========================================
+   字型樣式（docx_parser.py 依 config 的 FONT_CLASS_MAP 加上的 <span class="...">）
+   ========================================== */
+
+/* EPUB 沒有內嵌字型檔：依序使用裝置上有的字型，都沒有就退回閱讀器的一般字型。
+   讀者若在閱讀器裡強制指定字型，這些設定可能被覆蓋。 */
+.font-kai {
+    font-family: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "KaiTi", serif;
+}
+
+.font-fangsong {
+    font-family: "FangSong", "STFangsong", "仿宋", serif;
+}
+
+.font-ming {
+    font-family: "PMingLiU", "新細明體", "Songti TC", "SimSun", serif;
+}
+
+.font-hei {
+    font-family: "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Heiti TC", sans-serif;
+}

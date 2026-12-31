@@ -124,6 +124,42 @@ def _collect_table_image_rids(doc):
     return rids
 
 
+def _is_inline_glyph(blip, config) -> bool:
+    """
+    表格外的小型行內圖是否當造字圖處理：Word 裡設為「作為字元」(wp:inline)，
+    且寬、高都不超過 config 的 INLINE_GLYPH_MAX_PT（點；0 = 停用）。
+    呼叫端另需確認圖片和文字在同一段，獨立成段的小圖不算。
+    """
+    max_emu = (config.get("INLINE_GLYPH_MAX_PT", 24) or 0) * 12700
+    if max_emu <= 0 or _find_in_ancestors(blip, 'wp:docPr') is None:
+        return False
+    if not any(a.tag == qn('wp:inline') for a in blip.iterancestors()):
+        return False
+    extent = _find_in_ancestors(blip, 'wp:extent')
+    try:
+        cx, cy = int(extent.get('cx')), int(extent.get('cy'))
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return 0 < cx <= max_emu and 0 < cy <= max_emu
+
+
+def _has_run_text(paragraph) -> bool:
+    return any(run.text.strip() for run in paragraph.runs)
+
+
+def _collect_inline_glyph_rids(doc, config):
+    """收集表格外的行內造字圖 rId，和表格造字圖一樣保留原格式（不轉 JPEG、不縮放）。"""
+    rids = set()
+    for child in doc.element.body.iterchildren(qn('w:p')):
+        paragraph = Paragraph(child, doc._body)
+        if not _has_run_text(paragraph):
+            continue
+        for blip in child.iter(qn('a:blip')):
+            if blip.get(_R_EMBED) and _is_inline_glyph(blip, config):
+                rids.add(blip.get(_R_EMBED))
+    return rids
+
+
 def _iter_block_items(doc):
     """依文件原始順序走訪內文：段落 (Paragraph) 與表格 (w:tbl 的 XML 節點) 交錯。"""
     for child in doc.element.body.iterchildren():
@@ -411,6 +447,7 @@ def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_
     in_cell=True 是表格儲存格專用模式：
       - 文字會做 HTML 跳脫（& < >），手動換行（Word 的 w:br）轉成 <br/>
       - 圖片一律當行內造字圖輸出（class="glyph"，高度跟著文字走）
+    一般段落裡和文字混排的小型行內圖（見 _is_inline_glyph）也當造字圖輸出。
     一般段落（in_cell=False）：config 的 KEEP_SOFT_BREAKS（預設 True）開啟時，
     手動換行同樣轉成 <br/>；關閉時維持原樣（瀏覽器會當成一般空白）。
     """
@@ -439,7 +476,7 @@ def _render_paragraph_mixed(p, rel_image_map, config, usable_width_emu, inherit_
             )
             if r_id in rel_image_map:
                 _set_font_class("")
-                if in_cell:
+                if in_cell or (_has_run_text(p) and _is_inline_glyph(blip, config)):
                     parts.append(_render_cell_image(blip, rel_image_map[r_id]))
                 else:
                     percent = _get_display_width_percent(blip, usable_width_emu)
@@ -491,7 +528,7 @@ def parse_docx(file_path: str, config: dict, extra_images: list = None) -> dict:
     # 出現在表格內的圖片 = 造字圖（透明底的小 PNG）。
     # process_image 預設會把圖轉成 JPEG 並把透明處填白，造字圖在米色／護眼主題或
     # 有底色的儲存格上會露出白框，所以這類圖片改用「保留原格式、不縮放」的設定處理。
-    table_image_rids = _collect_table_image_rids(doc)
+    table_image_rids = _collect_table_image_rids(doc) | _collect_inline_glyph_rids(doc, config)
     glyph_config = dict(config)
     glyph_config.update({
         "IMAGE_PROCESSING_ENABLE": True,

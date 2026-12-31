@@ -32,6 +32,10 @@ CONFIG = {
     "PARAGRAPH_ALIGN_ENABLE": True,    # [開關] 是否讀取 Word 段落對齊（靠左 / 置中 / 靠右）並輸出為 text-align；左右對齊(both)不處理，交給範本 CSS
     "KEEP_SOFT_BREAKS": True,          # [開關] 是否保留 Word 的手動換行（Shift+Enter）；從 PDF／網頁貼來、換行很亂的稿子可改 False
 
+    # [參數] 內文造字圖門檻（單位：點 pt）。和文字同一段、「作為字元」、寬高都不超過此值的圖片，
+    # 高度改跟著文字大小走（raw.css 的 img.glyph）。0 = 停用。
+    "INLINE_GLYPH_MAX_PT": 24,
+
     # [參數] Word 中文字型名稱 -> CSS class（樣式定義在 epub_templates/raw.css）。
     # 只有列在表中、且沒被 # 註解掉的字型會被標記，其他字型交給閱讀器決定。
     # 注意：「內文主要字型」不要啟用，否則整本書會蓋掉讀者自己選的字型。

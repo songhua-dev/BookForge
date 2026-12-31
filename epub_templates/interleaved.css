@@ -31,3 +31,11 @@ p {
     object-fit: contain;
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
+
+/* 造字圖（class="glyph"）：高度跟著周圍文字走，數值與 raw.css 相同 */
+img.glyph {
+    height: 1.2em;
+    width: auto;
+    max-width: none;
+    vertical-align: -0.2em;
+}

@@ -34,3 +34,11 @@ p {
     object-fit: contain;
     border-radius: 4px;           /* 微圓角增加遊記照片質感 */
 }
+
+/* 造字圖（class="glyph"）：高度跟著周圍文字走，數值與 raw.css 相同 */
+img.glyph {
+    height: 1.2em;
+    width: auto;
+    max-width: none;
+    vertical-align: -0.2em;
+}
